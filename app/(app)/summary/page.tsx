@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 import { PrintButton } from "@/components/ui/PrintButton";
+import { PrintHeader } from "@/components/ui/PrintHeader";
 import { PageBanner } from "@/components/ui/PageBanner";
 import { SectionCard, StatCard, EmptyState } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -69,7 +70,7 @@ export default async function SummaryPage({
         </div>
       </PageBanner>
 
-      <h2 className="hidden text-xl font-bold print:block">শেখ ভিলা — মাসিক হিসাব ({monthLabel(month)})</h2>
+      <PrintHeader title="মাসিক হিসাব" subtitle={monthLabel(month)} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard tone="purple" icon={<Wallet size={22} />} badge={monthLabel(month)} label="মোট খরচ" value={formatTaka(grandTotal)}
@@ -94,9 +95,9 @@ export default async function SummaryPage({
               <thead className="bg-slate-50 text-sm text-slate-500">
                 <tr>
                   <th className="px-5 py-3 font-semibold">সদস্য</th>
-                  <th className="px-3 py-3 font-semibold">দিয়েছে</th>
-                  <th className="px-3 py-3 font-semibold">ভাগ</th>
-                  <th className="px-5 py-3 font-semibold">পাবে/দেবে</th>
+                  <th className="px-3 py-3 text-right font-semibold">দিয়েছে</th>
+                  <th className="px-3 py-3 text-right font-semibold">ভাগ</th>
+                  <th className="px-5 py-3 text-right font-semibold">পাবে/দেবে</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -119,9 +120,9 @@ export default async function SummaryPage({
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3"><Badge tone="green">{formatTaka(r.paid)}</Badge></td>
-                      <td className="px-3 py-3 text-slate-600">{formatTaka(r.share)}</td>
-                      <td className="px-5 py-3">
+                      <td className="px-3 py-3 text-right"><Badge tone="green">{formatTaka(r.paid)}</Badge></td>
+                      <td className="px-3 py-3 text-right text-slate-600">{formatTaka(r.share)}</td>
+                      <td className="px-5 py-3 text-right">
                         {r.balance === 0 ? (
                           <Badge tone="gray">হিসাব সমান</Badge>
                         ) : (
@@ -137,8 +138,8 @@ export default async function SummaryPage({
               <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-700">
                 <tr>
                   <td className="px-5 py-3">মোট</td>
-                  <td className="px-3 py-3">{formatTaka(total)}</td>
-                  <td className="px-3 py-3">{formatTaka(perHead * rows.length)}</td>
+                  <td className="px-3 py-3 text-right">{formatTaka(total)}</td>
+                  <td className="px-3 py-3 text-right">{formatTaka(perHead * rows.length)}</td>
                   <td className="px-5 py-3" />
                 </tr>
               </tfoot>
@@ -158,7 +159,7 @@ export default async function SummaryPage({
                   <th className="px-3 py-3 font-semibold">খরচ</th>
                   <th className="px-3 py-3 font-semibold">যিনি দিয়েছেন</th>
                   <th className="px-3 py-3 font-semibold">কীভাবে</th>
-                  <th className="px-5 py-3 font-semibold">টাকা</th>
+                  <th className="px-5 py-3 text-right font-semibold">টাকা</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -176,14 +177,14 @@ export default async function SummaryPage({
                     <td className="px-3 py-3">
                       {x.from_fund ? <Badge tone="blue">ফান্ড থেকে</Badge> : <Badge tone="gray">সদস্যের পকেট</Badge>}
                     </td>
-                    <td className="px-5 py-3"><Badge tone={x.from_fund ? "blue" : "green"}>{formatTaka(x.amount)}</Badge></td>
+                    <td className="px-5 py-3 text-right"><Badge tone={x.from_fund ? "blue" : "green"}>{formatTaka(x.amount)}</Badge></td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-700">
                 <tr>
                   <td colSpan={4} className="px-5 py-3">সব মিলিয়ে মোট</td>
-                  <td className="px-5 py-3">{formatTaka(grandTotal)}</td>
+                  <td className="px-5 py-3 text-right">{formatTaka(grandTotal)}</td>
                 </tr>
               </tfoot>
             </table>

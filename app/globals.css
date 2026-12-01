@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -111,23 +111,105 @@ button:not(:disabled):active { transform: scale(0.96); }
   @apply animate-pulse rounded-xl bg-slate-200;
 }
 
+
+/* ───────────── Print / PDF ───────────── */
+.print-only { display: none; }
+
+@page {
+  size: A4;
+  margin: 12mm 12mm 14mm;
+}
+
 @media print {
-  .no-print {
-    display: none !important;
-  }
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    font-size: 12.5px;
+    color: #0f172a;
+  }
+
+  /* the app shell scrolls inside a fixed-height box on screen; let it flow on paper */
+  .app-shell {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
     background: #fff !important;
   }
-  main {
+  .app-shell > div {
+    display: block !important;
+    overflow: visible !important;
+  }
+  .app-main {
     padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
   }
-  .print-card {
-    box-shadow: none !important;
-    border: 1px solid #cbd5e1 !important;
-    break-inside: avoid;
+  .app-main > div {
+    max-width: none !important;
   }
+
+  .no-print,
+  aside,
+  header.no-print,
+  nav.no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+  .animate-rise,
+  .animate-fade,
+  .animate-pop,
+  .page-enter {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* cards */
+  .print-card {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    break-inside: avoid;
+    margin-bottom: 10px;
+  }
+  .space-y-5 > * + * {
+    margin-top: 12px !important;
+  }
+
+  /* tables: full width, repeat header, never split a row */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tfoot {
+    display: table-footer-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  th,
+  td {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  tbody tr {
+    border-bottom: 1px solid #e2e8f0;
   }
 }

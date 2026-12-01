@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageBanner } from "@/components/ui/PageBanner";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 import { PrintButton } from "@/components/ui/PrintButton";
+import { PrintHeader } from "@/components/ui/PrintHeader";
 import { SectionCard, StatCard, EmptyState } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { FundLedger, type LedgerItem } from "@/components/fund/FundLedger";
@@ -147,7 +148,7 @@ export default async function FundPage({
       >
         <PrintButton />
       </PageBanner>
-      <h2 className="hidden text-xl font-bold print:block">শেখ ভিলা — ফান্ডের হিসাব</h2>
+      <PrintHeader title="ফান্ডের হিসাব" subtitle={all ? "সব সময়" : monthLabel(month)} />
 
       {neg && (
         <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">

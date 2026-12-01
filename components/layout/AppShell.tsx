@@ -17,7 +17,7 @@ export function AppShell({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-100">
+    <div className="app-shell flex h-screen overflow-hidden bg-slate-100">
       <aside className="no-print hidden h-full w-64 shrink-0 lg:block">
         <Sidebar isAdmin={isAdmin} />
       </aside>
@@ -33,7 +33,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header isAdmin={isAdmin} dateText={dateText} onMenu={() => setOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-4 pb-28 sm:p-6 lg:pb-8">
+        <main className="app-main flex-1 overflow-y-auto p-4 pb-28 sm:p-6 lg:pb-8">
           <div className="mx-auto max-w-6xl">
             <InstallHint />
             {children}

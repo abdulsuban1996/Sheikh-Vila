@@ -28,6 +28,7 @@ export function BuyModal({
   mode,
   purchaseId,
   initialPrice,
+  initialNote,
   meId,
   meName,
   isAdmin,
@@ -46,6 +47,8 @@ export function BuyModal({
   purchaseId?: string | null;
   /** Pre-filled price for edit modes. */
   initialPrice?: number | null;
+  /** Pre-filled note for editBulk. */
+  initialNote?: string | null;
   meId: string;
   meName: string;
   isAdmin: boolean;
@@ -65,7 +68,7 @@ export function BuyModal({
     if (!open) return;
     setError("");
     setBuyer(meId);
-    setNote("");
+    setNote(mode === "editBulk" ? initialNote ?? "" : "");
     if (mode === "edit" && item?.price !== null && item?.price !== undefined) {
       setPrice(String(item.price));
     } else if (mode === "editBulk" && initialPrice !== null && initialPrice !== undefined) {
@@ -73,7 +76,7 @@ export function BuyModal({
     } else {
       setPrice("");
     }
-  }, [open, item, mode, meId, initialPrice]);
+  }, [open, item, mode, meId, initialPrice, initialNote]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,7 +85,7 @@ export function BuyModal({
       setError("সঠিক দাম লিখুন (০ বা তার বেশি)");
       return;
     }
-    onConfirm(n, buyer, isBulk ? note : undefined);
+    onConfirm(n, buyer, isBulk || mode === "editBulk" ? note : undefined);
   }
 
   /* ── Single-item (buy or edit) ───────────────────────────────────── */
@@ -191,6 +194,19 @@ export function BuyModal({
             </div>
             {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
           </div>
+        {/* Optional note (editable for a purchase) */}
+        {mode === "editBulk" && (
+          <Field label="নোট (ঐচ্ছিক)" htmlFor="b-note">
+            <input
+              id="b-note"
+              type="text"
+              className={inputClass}
+              placeholder="যেমন: কোন দোকান থেকে"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+        )}
         </form>
       </Modal>
     );

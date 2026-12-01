@@ -79,6 +79,11 @@ export function ShoppingClient({
   // multi-select for pending items
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
+  // edit name / quantity of an item
+  const [editItem, setEditItem] = useState<ShoppingItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editQty, setEditQty] = useState("");
+
   // buy / edit modal state
   type BuyState =
     | { mode: "buy"; item: ShoppingItem }              // single-item buy
@@ -281,10 +286,10 @@ export function ShoppingClient({
     } else if (buying.mode === "editBulk") {
       if (offline()) { setSavingBuy(false); return; }
       const purchaseId = buying.purchase.id;
-      setPurchasePatches((prev) => ({ ...prev, [purchaseId]: { total_price: price } }));
+      setPurchasePatches((prev) => ({ ...prev, [purchaseId]: { total_price: price, note: note?.trim() || null } }));
       const { error } = await createClient()
         .from("shopping_purchases")
-        .update({ total_price: price })
+        .update({ total_price: price, note: note?.trim() || null })
         .eq("id", purchaseId);
       if (error) {
         setPurchasePatches((prev) => { const n = { ...prev }; delete n[purchaseId]; return n; });
@@ -425,6 +430,30 @@ export function ShoppingClient({
       </button>
     );
 
+  /** Edit name / quantity: requester or admin while pending, buyer or admin once bought. */
+  const canEditItem = (i: ShoppingItem) => (i.is_bought ? canManage(i.bought_by) : i.requested_by === meId || isAdmin);
+  const editBtn = (i: ShoppingItem) =>
+    canEditItem(i) && (
+      <button onClick={() => openEditItem(i)} aria-label="এডিট" title="এডিট" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-blue-600 hover:bg-blue-50">
+        <Pencil size={19} />
+      </button>
+    );
+
+  function openEditItem(i: ShoppingItem) {
+    setEditName(i.name);
+    setEditQty(i.quantity ?? "");
+    setEditItem(i);
+  }
+
+  async function submitEditItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editItem) return;
+    if (!editName.trim()) return toast("জিনিসের নাম লিখুন", "error");
+    const target = editItem;
+    setEditItem(null);
+    await save(target, { name: editName.trim(), quantity: editQty.trim() || null }, "জিনিসের তথ্য আপডেট হয়েছে");
+  }
+
   const pendingRow = (i: ShoppingItem) => (
     <li key={i.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70">
       {/* When nothing is selected, show buy-checkbox. Once something is selected, show selection-checkbox. */}
@@ -437,6 +466,7 @@ export function ShoppingClient({
         </p>
       </div>
       {i.quantity && <Badge tone="orange">{i.quantity}</Badge>}
+      {selectedIds.size === 0 && editBtn(i)}
       {selectedIds.size === 0 && deleteBtn(i)}
     </li>
   );
@@ -456,6 +486,7 @@ export function ShoppingClient({
             {i.bought_at && <> · {formatDateTimeBn(i.bought_at)}</>}
           </p>
         </div>
+        {editBtn(i)}
         {deleteBtn(i)}
       </div>
       {canManage(i.bought_by) && (
@@ -501,11 +532,23 @@ export function ShoppingClient({
         </div>
         {/* Item chips */}
         <div className="mt-3 flex flex-wrap gap-2">
-          {groupItems.map((it) => (
-            <span key={it.id} className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1 text-sm text-emerald-800">
-              {it.name}{it.quantity ? ` · ${it.quantity}` : ""}
-            </span>
-          ))}
+          {groupItems.map((it) =>
+            manageble ? (
+              <button
+                key={it.id}
+                onClick={() => openEditItem(it)}
+                title="এডিট"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1 text-sm text-emerald-800 ring-1 ring-emerald-100 hover:bg-emerald-100"
+              >
+                {it.name}{it.quantity ? ` · ${it.quantity}` : ""}
+                <Pencil size={13} className="text-emerald-600" />
+              </button>
+            ) : (
+              <span key={it.id} className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1 text-sm text-emerald-800">
+                {it.name}{it.quantity ? ` · ${it.quantity}` : ""}
+              </span>
+            ),
+          )}
         </div>
         {/* Actions */}
         {manageble && (
@@ -662,6 +705,7 @@ export function ShoppingClient({
         }
         purchaseId={buying?.mode === "editBulk" ? buying.purchase.id : null}
         initialPrice={buying?.mode === "editBulk" ? buying.purchase.total_price : undefined}
+        initialNote={buying?.mode === "editBulk" ? buying.purchase.note : undefined}
         meId={meId}
         meName={meName}
         isAdmin={isAdmin}
@@ -669,6 +713,30 @@ export function ShoppingClient({
         saving={savingBuy}
         onConfirm={confirmBuy}
       />
+
+      {/* Edit item modal */}
+      <Modal
+        open={!!editItem}
+        onClose={() => setEditItem(null)}
+        title="জিনিস এডিট"
+        subtitle={editItem?.name}
+        icon={<Pencil size={22} />}
+        footer={
+          <div className="flex gap-3">
+            <Button type="button" variant="secondary" onClick={() => setEditItem(null)} className="flex-1">বাতিল</Button>
+            <Button type="submit" form="edit-item-form" className="flex-[2]"><Check size={20} /> সেভ করুন</Button>
+          </div>
+        }
+      >
+        <form id="edit-item-form" onSubmit={submitEditItem} className="space-y-4">
+          <Field label="জিনিসের নাম" htmlFor="ei-name">
+            <input id="ei-name" autoFocus className={inputClass} value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </Field>
+          <Field label="পরিমাণ (ঐচ্ছিক)" htmlFor="ei-qty">
+            <input id="ei-qty" className={inputClass} placeholder="যেমন: ২ লিটার" value={editQty} onChange={(e) => setEditQty(e.target.value)} />
+          </Field>
+        </form>
+      </Modal>
 
       {/* Add item modal */}
       <Modal

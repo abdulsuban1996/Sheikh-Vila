@@ -20,6 +20,8 @@ export interface LedgerItem {
   amount: number;
   note: string | null;
   title?: string;
+  /** who added this fund expense (expense rows only) */
+  addedBy?: string;
   /** present only for editable fund_entries rows */
   entry?: FundEntry;
 }
@@ -121,6 +123,7 @@ export function FundLedger({
                         {it.title && it.note ? " · " : ""}
                         {it.note}
                         {!it.title && !it.note && "—"}
+                        {it.addedBy && <span className="block text-xs text-slate-400">যোগ করেছেন: {it.addedBy}</span>}
                       </td>
                       <td className="px-5 py-3">{actions(it)}</td>
                     </tr>
@@ -152,6 +155,8 @@ export function FundLedger({
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <Badge tone={p.tone}>{p.label}</Badge>
+                        {it.type === "expense" && <span className="ml-1.5 text-sm text-slate-500">ফান্ড থেকে {formatTaka(it.amount)}</span>}
+                        {it.addedBy && <p className="mt-1 text-xs text-slate-400">যোগ করেছেন: {it.addedBy}</p>}
                         {(it.title || it.note) && (
                           <p className="mt-1 text-sm text-slate-600">{it.title}{it.title && it.note ? " · " : ""}{it.note}</p>
                         )}

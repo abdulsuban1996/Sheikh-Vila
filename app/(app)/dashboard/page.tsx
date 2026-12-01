@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   const month = todayDhaka().slice(0, 7);
   const [start, end] = monthRange(month);
 
-  const [profilesR, expensesR, recentR, shopR, summaryR, fundSumR, fundMemR, fundRecentR, lastBoughtItemR, lastPurchaseR] = await Promise.all([
+  const [profilesR, expensesR, recentR, shopR, summaryR, fundSumR, fundMemR, fundRecentR, lastBoughtItemR, lastPurchaseR, fundSpentR] = await Promise.all([
     supabase.from("profiles").select("id, full_name, role, is_active"),
     supabase.from("expenses").select("paid_by, amount").gte("expense_date", start).lt("expense_date", end),
     supabase.from("expenses").select("*").order("expense_date", { ascending: false }).order("created_at", { ascending: false }).limit(8),
@@ -30,6 +30,7 @@ export default async function DashboardPage() {
     supabase.from("fund_entries").select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(6),
     supabase.from("shopping_items").select("name, price, bought_by, bought_at, purchase_id").eq("is_bought", true).not("bought_at", "is", null).order("bought_at", { ascending: false }).limit(1),
     supabase.from("shopping_purchases").select("id, total_price, bought_by, bought_at").order("bought_at", { ascending: false }).limit(1),
+    supabase.from("expenses").select("id, title, amount, expense_date, paid_by, created_by, created_at").eq("from_fund", true).order("expense_date", { ascending: false }).order("created_at", { ascending: false }).limit(6),
   ]);
 
   // "সর্বশেষ কেনা" — pick whichever is more recent: a solo item or a purchase group
@@ -77,6 +78,16 @@ export default async function DashboardPage() {
 
   const members = ((profilesR.data ?? []) as Profile[]).filter((p) => p.is_active);
   const nameOf = new Map(members.map((m) => [m.id, m.full_name]));
+
+  // recent fund activity: deposits/returns plus expenses paid from the fund
+  type FundActivity = { key: string; date: string; created: string; who: string; kind: "deposit" | "withdrawal" | "expense"; amount: number; title?: string; addedBy?: string };
+  const fundSpent = (fundSpentR.data ?? []) as Pick<Expense, "id" | "title" | "amount" | "expense_date" | "paid_by" | "created_by" | "created_at">[];
+  const fundActivity: FundActivity[] = [
+    ...fundRecent.map((f) => ({ key: `f-${f.id}`, date: f.entry_date, created: f.created_at, who: nameOf.get(f.member_id) ?? "—", kind: f.kind, amount: Number(f.amount) })),
+    ...fundSpent.map((x) => ({ key: `x-${x.id}`, date: x.expense_date, created: x.created_at, who: nameOf.get(x.paid_by) ?? "—", kind: "expense" as const, amount: Number(x.amount), title: x.title, addedBy: nameOf.get(x.created_by) })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.created.localeCompare(a.created))
+    .slice(0, 8);
   const monthExpenses = (expensesR.data ?? []) as Pick<Expense, "paid_by" | "amount">[];
   const total = monthExpenses.reduce((s, e) => s + Number(e.amount), 0);
   const myPaid = monthExpenses.filter((e) => e.paid_by === profile.id).reduce((s, e) => s + Number(e.amount), 0);
@@ -150,20 +161,26 @@ export default async function DashboardPage() {
 
             <SectionCard tone="cyan" title="সাম্প্রতিক ফান্ড লেনদেন" icon={<ArrowLeftRight size={18} />}
               action={<Link href="/fund" className="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30">সব দেখুন</Link>}>
-              {fundRecent.length === 0 ? (
+              {fundActivity.length === 0 ? (
                 <EmptyState text="ফান্ডে এখনো কোনো জমা নেই" icon={<ArrowLeftRight size={40} />} />
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {fundRecent.map((f) => (
-                    <li key={f.id} className="flex items-center gap-3 px-5 py-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-slate-800">{nameOf.get(f.member_id) ?? "—"}</p>
-                        <p className="text-sm text-slate-500">{formatShortDateBn(f.entry_date)}</p>
-                      </div>
-                      <Badge tone={f.kind === "deposit" ? "green" : "orange"}>{f.kind === "deposit" ? "জমা" : "ফেরত"}</Badge>
-                      <Badge tone={f.kind === "deposit" ? "green" : "orange"}>{formatTaka(f.amount)}</Badge>
-                    </li>
-                  ))}
+                  {fundActivity.map((f) => {
+                    const tone = f.kind === "deposit" ? "green" : f.kind === "withdrawal" ? "orange" : "red";
+                    return (
+                      <li key={f.key} className="flex items-center gap-3 px-5 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-slate-800">{f.who}{f.title ? ` · ${f.title}` : ""}</p>
+                          <p className="text-sm text-slate-500">
+                            {formatShortDateBn(f.date)}
+                            {f.addedBy && <> · যোগ করেছেন: {f.addedBy}</>}
+                          </p>
+                        </div>
+                        <Badge tone={tone}>{f.kind === "deposit" ? "জমা" : f.kind === "withdrawal" ? "ফেরত" : "খরচ"}</Badge>
+                        <Badge tone={tone}>{f.kind === "deposit" ? "" : "−"}{formatTaka(f.amount)}</Badge>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </SectionCard>

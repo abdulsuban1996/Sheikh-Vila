@@ -37,7 +37,7 @@ export default async function FundPage({
   const type = TYPES.find((t) => t.value === sp.t)?.value ?? "";
 
   let entriesQ = supabase.from("fund_entries").select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false });
-  let spentQ = supabase.from("expenses").select("id, title, amount, expense_date, paid_by, note, created_at").eq("from_fund", true).order("expense_date", { ascending: false });
+  let spentQ = supabase.from("expenses").select("id, title, amount, expense_date, paid_by, note, created_at, created_by").eq("from_fund", true).order("expense_date", { ascending: false });
   if (!all) {
     const [start, end] = monthRange(month);
     entriesQ = entriesQ.gte("entry_date", start).lt("entry_date", end);
@@ -100,7 +100,7 @@ export default async function FundPage({
       _member: e.member_id,
       _created: e.created_at,
     })),
-    ...((spentR.data ?? []) as Pick<Expense, "id" | "title" | "amount" | "expense_date" | "paid_by" | "note" | "created_at">[]).map((x) => ({
+    ...((spentR.data ?? []) as Pick<Expense, "id" | "title" | "amount" | "expense_date" | "paid_by" | "note" | "created_at" | "created_by">[]).map((x) => ({
       key: `x-${x.id}`,
       date: x.expense_date,
       memberName: nameOf.get(x.paid_by) ?? "—",
@@ -108,6 +108,7 @@ export default async function FundPage({
       amount: Number(x.amount),
       note: x.note,
       title: x.title,
+      addedBy: nameOf.get(x.created_by) ?? undefined,
       _member: x.paid_by,
       _created: x.created_at,
     })),

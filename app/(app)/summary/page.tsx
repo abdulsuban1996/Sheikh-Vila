@@ -1,4 +1,4 @@
-import { Calculator, Wallet, Users, Scale, TrendingUp, Printer } from "lucide-react";
+import { Calculator, Wallet, Users, Scale, TrendingUp, Receipt } from "lucide-react";
 import { requireMember } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MonthPicker } from "@/components/ui/MonthPicker";
@@ -8,7 +8,9 @@ import { SectionCard, StatCard, EmptyState } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { formatTaka, toBn } from "@/lib/bn";
 import { monthLabel, monthRange, parseMonth } from "@/lib/month";
-import type { SummaryRow } from "@/lib/types";
+import type { Expense, SummaryRow } from "@/lib/types";
+import { categoryLabel } from "@/lib/types";
+import { formatShortDateBn } from "@/lib/bn";
 
 export const metadata = { title: "মাসিক হিসাব — শেখ ভিলা" };
 
@@ -24,14 +26,21 @@ export default async function SummaryPage({
   const supabase = await createClient();
   const { data } = await supabase.rpc("monthly_summary", { p_month: start });
   const [mStart, mEnd] = monthRange(month);
-  // expenses paid from the fund are not split among members (ignored if the fund migration is not run yet)
-  const { data: fundSpentRows } = await supabase
-    .from("expenses")
-    .select("amount")
-    .eq("from_fund", true)
-    .gte("expense_date", mStart)
-    .lt("expense_date", mEnd);
-  const fundSpent = ((fundSpentRows ?? []) as { amount: number }[]).reduce((s, r) => s + Number(r.amount), 0);
+  // every expense of the month (members' share + paid from the fund) for the full list / print
+  const [{ data: monthExpenses }, { data: profs }] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("id, title, amount, expense_date, paid_by, created_by, from_fund, category, created_at")
+      .gte("expense_date", mStart)
+      .lt("expense_date", mEnd)
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase.from("profiles").select("id, full_name"),
+  ]);
+  const nameOf = new Map(((profs ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
+  const allExpenses = (monthExpenses ?? []) as Pick<Expense, "id" | "title" | "amount" | "expense_date" | "paid_by" | "created_by" | "category" | "from_fund">[];
+  const fundSpent = allExpenses.filter((x) => x.from_fund).reduce((s, r) => s + Number(r.amount), 0);
+  const grandTotal = allExpenses.reduce((s, r) => s + Number(r.amount), 0);
   const rows = ((data ?? []) as SummaryRow[]).map((r) => ({
     ...r,
     paid: Number(r.paid),
@@ -63,7 +72,8 @@ export default async function SummaryPage({
       <h2 className="hidden text-xl font-bold print:block">শেখ ভিলা — মাসিক হিসাব ({monthLabel(month)})</h2>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <StatCard tone="purple" icon={<Wallet size={22} />} badge={monthLabel(month)} label="মোট খরচ" value={formatTaka(total)} />
+        <StatCard tone="purple" icon={<Wallet size={22} />} badge={monthLabel(month)} label="মোট খরচ" value={formatTaka(grandTotal)}
+          chips={fundSpent > 0 ? [`সদস্যদের ${formatTaka(total)}`, `ফান্ডের ${formatTaka(fundSpent)}`] : undefined} />
         <StatCard tone="emerald" icon={<Users size={22} />} badge={`${toBn(rows.length)} জন`} label="জনপ্রতি ভাগ" value={formatTaka(perHead)} />
         <StatCard tone="orange" icon={<Scale size={22} />} badge={myBal >= 0 ? "পাবো" : "দেবো"} label="আমার হিসাব" value={formatTaka(Math.abs(myBal))}
           valueClass={myBal >= 0 ? "text-emerald-600" : "text-red-600"} chips={[`দিয়েছি ${formatTaka(mine?.paid ?? 0)}`]} />
@@ -130,6 +140,50 @@ export default async function SummaryPage({
                   <td className="px-3 py-3">{formatTaka(total)}</td>
                   <td className="px-3 py-3">{formatTaka(perHead * rows.length)}</td>
                   <td className="px-5 py-3" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+      <SectionCard tone="cyan" title={`এ মাসের সব খরচ (${toBn(allExpenses.length)} টি)`} icon={<Receipt size={18} />}>
+        {allExpenses.length === 0 ? (
+          <EmptyState text="এ মাসে এখনো কোনো খরচ নেই" icon={<Receipt size={48} />} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left">
+              <thead className="bg-slate-50 text-sm text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">তারিখ</th>
+                  <th className="px-3 py-3 font-semibold">খরচ</th>
+                  <th className="px-3 py-3 font-semibold">যিনি দিয়েছেন</th>
+                  <th className="px-3 py-3 font-semibold">কীভাবে</th>
+                  <th className="px-5 py-3 font-semibold">টাকা</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {allExpenses.map((x) => (
+                  <tr key={x.id} className="transition-colors hover:bg-slate-50/70">
+                    <td className="px-5 py-3 text-sm text-slate-500">{formatShortDateBn(x.expense_date)}</td>
+                    <td className="px-3 py-3">
+                      <p className="font-semibold text-slate-800">{x.title}</p>
+                      <p className="text-xs text-slate-400">{categoryLabel(x.category)}</p>
+                    </td>
+                    <td className="px-3 py-3 text-slate-700">
+                      {nameOf.get(x.paid_by) ?? "—"}
+                      {x.created_by !== x.paid_by && <span className="block text-xs text-slate-400">যোগ করেছেন: {nameOf.get(x.created_by) ?? "—"}</span>}
+                    </td>
+                    <td className="px-3 py-3">
+                      {x.from_fund ? <Badge tone="blue">ফান্ড থেকে</Badge> : <Badge tone="gray">সদস্যের পকেট</Badge>}
+                    </td>
+                    <td className="px-5 py-3"><Badge tone={x.from_fund ? "blue" : "green"}>{formatTaka(x.amount)}</Badge></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-700">
+                <tr>
+                  <td colSpan={4} className="px-5 py-3">সব মিলিয়ে মোট</td>
+                  <td className="px-5 py-3">{formatTaka(grandTotal)}</td>
                 </tr>
               </tfoot>
             </table>
